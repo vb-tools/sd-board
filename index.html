@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SD Board v1.0</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+/* SD Board v1.0 (22.12.2026) — Telegram Mini App. Data: n8n cache (Board_Cache), writes: Truck Curent Status / Load Status. */
+:root{color-scheme:light dark;--bg:light-dark(#f1f2f6,#0e1116);--card:light-dark(#fff,#1b2129);--ink:light-dark(#111,#eef1f5);--mute:light-dark(#6b7280,#9aa3ad);--tg:#2aabee;--top:light-dark(#fff,#17212b);--line:light-dark(#e3e5ea,#2a323c);--red:#e6261f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{position:sticky;top:0;z-index:5;background:var(--top);border-bottom:1px solid var(--line);padding:8px 12px;display:flex;align-items:center;gap:10px}
+header b{font-weight:800;font-size:17px;flex:1}
+header span{color:var(--mute);font-size:12px}
+.bar{display:flex;gap:8px;padding:8px 12px;align-items:center;flex-wrap:wrap}
+input,select{font:16px system-ui,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input{flex:1;min-width:140px}
+select{max-width:200px}
+.note{color:var(--mute);font-size:13px;padding:0 12px 6px}
+.board{display:flex;gap:10px;overflow-x:auto;padding:4px 12px 24px}
+.col{flex:0 0 min(82vw,280px);background:light-dark(#e7e9ef,#151a21);border-radius:14px;padding:8px;min-height:60vh}
+.col.over{outline:2px dashed var(--tg)}
+.col h2{font-size:14px;margin:4px 6px 8px;display:flex;gap:6px;align-items:center}
+.col h2 i,.tabs i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.col h2 em{font-style:normal;color:var(--mute);font-weight:400;margin-left:auto}
+.card{background:var(--card);border-radius:12px;padding:9px 11px;margin-bottom:8px;box-shadow:0 1px 2px #0002;cursor:pointer}
+.card[draggable=true]{cursor:grab}
+.card.ro{opacity:.92}
+.t{display:flex;justify-content:space-between;gap:8px;font-weight:800}
+.d{color:var(--mute);font-size:13px}
+.route{margin:5px 0 3px;font-size:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+.chip{font-size:12px;padding:2px 8px;border-radius:20px;background:light-dark(#eef4fb,#22303d)}
+.chip.late{background:var(--red);color:#fff}
+.sheet{position:fixed;inset:0;background:#0006;display:none;align-items:flex-end;z-index:9}
+.sheet.on{display:flex}
+.panel{background:var(--top);width:100%;max-width:560px;margin:0 auto;border-radius:16px 16px 0 0;padding:14px 16px 20px;max-height:88vh;overflow:auto}
+.panel h3{margin:0 0 4px;font-size:18px}
+.panel p{margin:0 0 8px;color:var(--mute);font-size:13px}
+.grp{font-size:12px;color:var(--mute);margin:12px 0 6px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px system-ui,sans-serif;min-height:42px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.cur{background:var(--tg);color:#fff;border-color:var(--tg)}
+button:disabled{opacity:.45;cursor:default}
+button.x{width:100%;margin-top:14px}
+.ld{display:block;width:100%;text-align:left;margin-bottom:6px;font-weight:400}
+.tabs{display:none;gap:6px;overflow-x:auto;padding:0 12px 8px}
+.tabs button{flex:none;min-height:38px;padding:6px 10px;font-size:14px}
+.tabs i{margin-right:6px}
+@media(max-width:700px){.tabs{display:flex}.board{display:block;overflow:visible}.col{display:none;min-height:50vh}.col.act{display:block}.col h2{display:none}}
+.views{display:flex;gap:6px;padding:0 12px 8px}
+.views button{flex:1;max-width:170px}
+#tl{display:none;padding:0 12px 24px}
+.wk{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.wk b{font-size:14px}
+.tlw{overflow-x:auto;background:var(--card);border-radius:14px}
+.tg{min-width:calc(120px + var(--days) * 56px + 120px)}
+.tr{display:grid;grid-template-columns:120px 1fr 120px;align-items:stretch;border-bottom:1px solid var(--line)}
+.tn{padding:6px 8px;font-weight:800;font-size:13px;position:sticky;left:0;background:var(--card);z-index:2;border-right:1px solid var(--line)}
+.tn small{display:block;font-weight:400;color:var(--mute);font-size:11px;line-height:1.25}
+.tn i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.tk{position:relative;display:grid;grid-template-columns:repeat(var(--days),1fr)}
+.tk span{border-left:1px solid var(--line)}
+.tk span.now{background:light-dark(#2aabee18,#2aabee22)}
+.tk span.we{background:light-dark(#0000000a,#ffffff08)}
+.hd .tk span,.ft .tk span{font-size:11px;color:var(--mute);text-align:center;padding:4px 0}
+.hd .tk span.now{color:var(--tg);font-weight:800}
+.ft .tk span{color:var(--ink);font-weight:700}
+.wsum{padding:4px 8px;font-size:12px;text-align:right;border-left:1px solid var(--line)}
+.wsum b{display:block;font-size:13px}
+.hd .wsum,.ft .wsum{color:var(--mute)}
+.bar2{position:absolute;height:28px;border-radius:7px;color:#111;font-size:11px;font-weight:600;padding:0 6px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;cursor:pointer;border:0;min-height:0;line-height:1}
+.bar2.late{box-shadow:inset 0 0 0 3px var(--red)}
+.bar2.cx{background:repeating-linear-gradient(45deg,#ddd,#ddd 6px,#bbb 6px,#bbb 12px)!important;color:#333}
+.msg{padding:40px 20px;text-align:center;color:var(--mute)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111e;color:#fff;padding:10px 14px;border-radius:12px;font-size:13px;max-width:92vw;display:none;z-index:10}
+.lock{font-size:11px;color:var(--mute);font-weight:400}
+</style>
+</head>
+<body>
+<header><b>SD Board</b><span id="upd">v1.0</span><button id="rf" aria-label="Refresh">↻</button></header>
+<div class="bar"><input id="q" placeholder="Truck, driver, state, load #" aria-label="Search"><select id="disp" aria-label="Dispatcher"><option value="">All dispatchers</option></select></div>
+<div class="views"><button id="vb" class="cur">Board</button><button id="vt">Timeline</button></div>
+<div class="tabs" id="tabs"></div>
+<div class="board" id="board"><div class="msg">Loading…</div></div>
+<div id="tl">
+ <div class="wk"><button id="wp">← Week</button><b id="wl"></b><button id="wn">Week →</button><button id="w0">Today</button><label class="d"><input type="checkbox" id="he" checked style="flex:none;min-width:0"> hide empty</label></div>
+ <div class="tlw"><div class="tg" id="tg"></div></div>
+ <div class="note" style="padding:8px 0 0">Bar = pickup → delivery. Right: gross / miles / RPM for the week. Bottom row: gross by PU day.</div>
+</div>
+<div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
+<div id="toast"></div>
+<script>
+{
+const API='https://n8n.1pick1drop.com/webhook/sd-board-api';
+const tg=window.Telegram&&window.Telegram.WebApp;
+if(tg){try{tg.ready();tg.expand();}catch(e){}}
+const initData=tg?tg.initData:'';
+const COLS=[
+ {id:'To PU',name:'To PU',color:'#0a5cff'},
+ {id:'To Delivery',name:'To Delivery',color:'#ffb400'},
+ {id:'Delivered',name:'Delivered',color:'#00a05a'},
+ {id:'Going Home',name:'Going Home',color:'#9b59b6'},
+ {id:'Home',name:'Home',color:'#8a8f98'},
+ {id:'',name:'No status',color:'#c0c4cc'}
+];
+const LGROUPS=[
+ ['Before PU',['Assigned','Booked','Dispatched','At the Shipper','Loading']],
+ ['On the way',['Loaded','In Transit','At the Receiver','Unloading']],
+ ['Done',['Unloaded','Delivered']],
+ ['Problem',['Running late','In Detention/Layover']],
+ ['Cancel',['Cancel','TONU']]
+];
+const LCOLOR=s=>({'Assigned':'#9cc7ff','Booked':'#9cc7ff','Dispatched':'#7fb2ff','At the Shipper':'#8fd6a8','Loading':'#ffe08a','Loaded':'#ffc36b','In Transit':'#ffad6b','At the Receiver':'#f6a8d0','Unloading':'#d6b4ff','Unloaded':'#a6e3b8','Delivered':'#5fd08a','Running late':'#ff8a80','In Detention/Layover':'#80cbe8'}[s]||'#cfd5de');
+const DEAD=['Cancel','TONU'];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const $=i=>document.getElementById(i);
+const money=n=>'$'+Math.round(n||0).toLocaleString('en-US');
+const todayStr=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/New_York'});
+const addD=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const diffD=(a,b)=>Math.round((Date.parse(b+'T12:00:00Z')-Date.parse(a+'T12:00:00Z'))/864e5);
+const md=s=>s?s.slice(5).replace('-','/'):'';
+let S={trucks:[],loads:[],disps:{},upd:''},q='',fd='',act='To PU',view='board',off=0,busy=false,drag=null;
+
+function toast(m){const e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',3500)}
+async function api(body){
+ const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData,...body})});
+ const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){throw new Error('Server: '+r.status)}
+ return j;
+}
+async function load(quiet){
+ if(!initData){$('board').innerHTML='<div class="msg">Open this board from the Telegram bot.</div>';return}
+ try{const j=await api({action:'data'});
+  if(!j.ok){$('board').innerHTML=`<div class="msg">${esc(j.error||'Error')}</div>`;return}
+  S.trucks=j.trucks||[];S.loads=j.loads||[];S.disps={};(j.disps||[]).forEach(d=>S.disps[d.id]=d.n);S.upd=j.upd||'';
+  fillDisp();draw();if(!quiet)toast('Updated');
+ }catch(e){if(!quiet)toast('No connection: '+e.message)}
+}
+function fillDisp(){
+ const used=new Set();S.trucks.forEach(t=>t.dp.forEach(d=>used.add(d)));
+ const opts=[...used].map(id=>({id,n:S.disps[id]||'?'})).sort((a,b)=>a.n.localeCompare(b.n));
+ const cur=$('disp').value;
+ $('disp').innerHTML='<option value="">All dispatchers</option>'+opts.map(o=>`<option value="${esc(o.id)}">${esc(o.n)}</option>`).join('');
+ $('disp').value=opts.some(o=>o.id===cur)?cur:'';
+ if(S.upd){const d=new Date(S.upd);$('upd').textContent='cache '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
+}
+const driverOf=t=>(t.dro||'').split(' - ')[0];
+const compOf=t=>{const p=(t.dro||'').split(' - ');return p.slice(1).join(' - ')};
+const loadsOf=id=>S.loads.filter(l=>l.tr===id).sort((a,b)=>a.pu.localeCompare(b.pu));
+function curLoad(t){
+ const td=todayStr(),L=loadsOf(t.id).filter(l=>!DEAD.includes(l.st));
+ return L.find(l=>l.pu<=td&&(l.de||l.pu)>=td)||L.find(l=>l.pu>td)||L.filter(l=>l.pu<td).pop()||null;
+}
+function match(t){
+ if(fd&&!t.dp.includes(fd))return false;if(!q)return true;
+ const L=loadsOf(t.id).map(l=>[l.lid,l.ps,l.ds,l.br].join(' ')).join(' ');
+ return [t.n,t.dro,L].join(' ').toLowerCase().includes(q);
+}
+function card(t){
+ const l=curLoad(t);
+ const ld=l?`<div class="route">${esc(l.ps)} → ${esc(l.ds)} <span class="d">#${esc(l.lid)}</span></div><div class="d">PU ${md(l.pu)} · DEL ${md(l.de)} · ${money(l.r)}</div>`:'<div class="d">No load ±1 week</div>';
+ const chips=l&&l.st?`<span class="chip${l.st==='Running late'?' late':''}">${esc(l.st)}</span>`:'';
+ const dn=t.dp.map(d=>S.disps[d]).filter(Boolean).join(', ');
+ return `<div class="card${t.e?'':' ro'}" ${t.e?'draggable="true"':''} tabindex="0" data-id="${esc(t.id)}"><div class="t"><span>${esc(t.n)}</span><span class="d">${esc(compOf(t))}</span></div><div class="d">${esc(driverOf(t))}${dn?' · '+esc(dn):''}${t.e?'':' <span class="lock">🔒</span>'}</div>${ld}<div class="chips">${chips}</div></div>`;
+}
+function draw(){
+ const f=S.trucks.filter(match).sort((a,b)=>a.n.localeCompare(b.n,undefined,{numeric:true}));
+ const colOf=t=>COLS.some(c=>c.id===t.s)?t.s:'';
+ $('tabs').innerHTML=COLS.map(c=>`<button data-tab="${esc(c.id)}" class="${c.id===act?'cur':''}"><i style="background:${c.color}"></i>${c.name} · ${f.filter(t=>colOf(t)===c.id).length}</button>`).join('');
+ $('board').innerHTML=COLS.map(c=>{const L=f.filter(t=>colOf(t)===c.id);return `<section class="col${c.id===act?' act':''}" data-c="${esc(c.id)}"><h2><i style="background:${c.color}"></i>${c.name}<em>${L.length}</em></h2>${L.map(card).join('')}</section>`}).join('');
+ tline();
+}
+function weekRange(){const c=addD(todayStr(),off*7);const dow=(new Date(c+'T12:00:00Z').getUTCDay()+6)%7;const a=addD(c,-dow);return [a,addD(a,6)]}
+function tline(){
+ const c=addD(todayStr(),off*7),d0=addD(c,-7),N=15,td=todayStr();
+ const days=Array.from({length:N},(_,i)=>addD(d0,i));
+ const [w1,w2]=weekRange();$('wl').textContent=`${md(d0)} – ${md(days[N-1])}`;
+ const we=d=>{const k=new Date(d+'T12:00:00Z').getUTCDay();return k===0||k===6};
+ const grid=days.map(d=>`<span class="${d===td?'now':we(d)?'we':''}"></span>`).join('');
+ const inWin=l=>l.pu&&l.pu<=days[N-1]&&(l.de||l.pu)>=d0;
+ // rows: trucks + loads without truck (by driver)
+ const rows=[];
+ S.trucks.filter(match).forEach(t=>rows.push({key:t.id,name:t.n,sub:driverOf(t),color:(COLS.find(x=>x.id===t.s)||COLS[5]).color,loads:loadsOf(t.id)}));
+ const orphan={};S.loads.filter(l=>!l.tr&&(!fd||l.dp.includes(fd))&&(!q||[l.dc,l.lid,l.ps,l.ds].join(' ').toLowerCase().includes(q))).forEach(l=>{(orphan[l.dc]=orphan[l.dc]||[]).push(l)});
+ Object.keys(orphan).sort().forEach(k=>rows.push({key:'o:'+k,name:k.split('|')[0].trim()||'No truck',sub:(k.split('|')[1]||'').trim(),color:'#c0c4cc',loads:orphan[k]}));
+ rows.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ const hide=$('he').checked,dayG=days.map(()=>0);let html='';
+ html+=`<div class="tr hd"><div class="tn">Truck</div><div class="tk">${days.map(d=>`<span class="${d===td?'now':''}">${md(d)}</span>`).join('')}</div><div class="wsum">Week ${md(w1)}–${md(w2)}</div></div>`;
+ for(const r of rows){
+  const L=r.loads.filter(inWin);if(hide&&!L.length)continue;
+  L.forEach(l=>{const i=diffD(d0,l.pu);if(i>=0&&i<N&&!DEAD.includes(l.st)||l.st==='TONU'&&i>=0&&i<N)dayG[i]+=l.r||0});
+  const lanes=[];const bars=L.map(l=>{let a=Math.max(0,diffD(d0,l.pu)),b=Math.min(N,diffD(d0,l.de||l.pu)+1);if(b<=a)b=a+1;
+   let k=lanes.findIndex(e=>e<=a);if(k<0){k=lanes.length;lanes.push(0)}lanes[k]=b;
+   const cls='bar2'+(l.st==='Running late'?' late':'')+(DEAD.includes(l.st)?' cx':'');
+   const txt=`${l.ps}→${l.ds} · ${money(l.r)} · ${(l.dc.split('|')[0]||'').trim().split(' ')[0]}`;
+   return `<button class="${cls}" data-l="${esc(l.id)}" title="${esc(l.lid+' · '+l.st+' · '+l.dc)}" style="top:${6+k*32}px;left:calc(${a/N*100}% + 2px);width:calc(${(b-a)/N*100}% - 4px);background:${LCOLOR(l.st)}">${esc(txt)}</button>`}).join('');
+  const W=r.loads.filter(l=>l.pu>=w1&&l.pu<=w2&&l.st!=='Cancel');const g=W.reduce((s,l)=>s+(l.r||0),0),mi=W.reduce((s,l)=>s+(l.mi||0),0);
+  const h=Math.max(1,lanes.length)*32+10;
+  html+=`<div class="tr"><div class="tn"><i style="background:${r.color}"></i>${esc(r.name)}<small>${esc(r.sub)}</small></div><div class="tk" style="height:${h}px">${grid}${bars}</div><div class="wsum">${g?`<b>${money(g)}</b>${mi.toLocaleString('en-US')} mi<br>${mi?'$'+(g/mi).toFixed(2):'—'}/mi`:'<span class="d">—</span>'}</div></div>`;
+ }
+ const tot=dayG.reduce((a,b)=>a+b,0);
+ html+=`<div class="tr ft"><div class="tn">Gross by PU</div><div class="tk">${dayG.map((v,i)=>`<span class="${days[i]===td?'now':''}">${v?money(v).replace('$','$'):''}</span>`).join('')}</div><div class="wsum"><b>${money(tot)}</b>15 days</div></div>`;
+ $('tg').style.setProperty('--days',N);$('tg').innerHTML=html;
+}
+function show(v){view=v;$('vb').classList.toggle('cur',v==='board');$('vt').classList.toggle('cur',v==='tl');$('board').style.display=v==='board'?'':'none';$('tabs').style.visibility=v==='board'?'':'hidden';$('tl').style.display=v==='tl'?'block':'none'}
+function apply(j){const arr=j.kind==='truck'?S.trucks:S.loads;const i=arr.findIndex(x=>x.id===j.item.id);
+ if(i>=0){const e=arr[i].e;Object.assign(arr[i],j.item,{e})}}
+async function save(action,obj,to){
+ if(busy)return;if(!obj.e){toast('🔒 Test mode: only Vadim\'s trucks and loads can be changed');return}
+ const from=action==='truck_status'?obj.s:obj.st;if(from===to){return}
+ busy=true;toast('Saving…');
+ try{const j=await api({action,id:obj.id,from,to});
+  if(j.item)apply(j);
+  if(j.ok){toast('Saved: '+to);}else toast(j.error||'Error');
+ }catch(e){toast('Not saved: '+e.message)}
+ busy=false;draw();
+}
+function openTruck(t){
+ const L=loadsOf(t.id);
+ const st=`<div class="grp">Truck status ${t.e?'':'🔒'}</div><div class="opts">${COLS.slice(0,5).map(c=>`<button data-ts="${esc(c.id)}" class="${t.s===c.id?'cur':''}" ${t.e?'':'disabled'}>${c.name}</button>`).join('')}</div>`;
+ const ls=L.length?`<div class="grp">Loads ±3 weeks</div>`+L.map(l=>`<button class="ld" data-l="${esc(l.id)}"><b>${md(l.pu)}–${md(l.de)}</b> ${esc(l.ps)}→${esc(l.ds)} · ${money(l.r)} · <span class="d">${esc(l.st)} · #${esc(l.lid)}</span></button>`).join(''):'<p>No loads in cache</p>';
+ $('panel').innerHTML=`<h3>${esc(t.n)} · ${esc(driverOf(t))}</h3><p>${esc(compOf(t))}</p>${st}${ls}<button class="x" data-close>Close</button>`;
+ $('panel').dataset.t=t.id;$('panel').dataset.l='';$('sheet').classList.add('on');
+}
+function openLoad(l){
+ const t=S.trucks.find(x=>x.id===l.tr);
+ const g=LGROUPS.map(([n,a])=>`<div class="grp">${n}</div><div class="opts">${a.map(s=>`<button data-ls="${esc(s)}" class="${l.st===s?'cur':''}" ${l.e?'':'disabled'}>${esc(s)}</button>`).join('')}</div>`).join('');
+ const dn=l.dp.map(d=>S.disps[d]).filter(Boolean).join(', ');
+ $('panel').innerHTML=`<h3>#${esc(l.lid)} · ${esc(l.ps)} → ${esc(l.ds)}</h3><p>PU ${md(l.pu)} · DEL ${md(l.de)} · ${money(l.r)} · ${(l.mi||0).toLocaleString('en-US')} mi${l.mi?' · $'+(l.r/l.mi).toFixed(2)+'/mi':''}<br>${esc(l.dc)}${t?' · truck '+esc(t.n):''}<br>${l.br?'Broker: '+esc(l.br)+' · ':''}${dn?'Disp: '+esc(dn):''}${l.e?'':' · 🔒 view only'}</p>${g}<button class="x" data-close>Close</button>`;
+ $('panel').dataset.l=l.id;$('sheet').classList.add('on');
+}
+$('vb').addEventListener('click',()=>show('board'));$('vt').addEventListener('click',()=>show('tl'));
+$('wp').addEventListener('click',()=>{off--;tline()});$('wn').addEventListener('click',()=>{off++;tline()});$('w0').addEventListener('click',()=>{off=0;tline()});$('he').addEventListener('change',tline);
+$('tg').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b){const l=S.loads.find(x=>x.id===b.dataset.l);if(l)openLoad(l)}});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){act=b.dataset.tab;draw()}});
+$('rf').addEventListener('click',()=>load());
+$('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();draw()});
+$('disp').addEventListener('change',e=>{fd=e.target.value;draw()});
+const findT=id=>S.trucks.find(t=>t.id===id);
+$('board').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)openTruck(findT(c.dataset.id))});
+$('board').addEventListener('keydown',e=>{const c=e.target.closest('.card');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openTruck(findT(c.dataset.id))}});
+$('board').addEventListener('dragstart',e=>{const c=e.target.closest('.card');if(c){drag=c.dataset.id;e.dataTransfer.effectAllowed='move'}});
+$('board').addEventListener('dragover',e=>{const c=e.target.closest('.col');if(c&&drag){e.preventDefault();document.querySelectorAll('.col.over').forEach(x=>x!==c&&x.classList.remove('over'));c.classList.add('over')}});
+$('board').addEventListener('drop',e=>{const c=e.target.closest('.col');if(c&&drag){e.preventDefault();const t=findT(drag);if(c.dataset.c)save('truck_status',t,c.dataset.c);else draw()}drag=null});
+$('board').addEventListener('dragend',()=>{drag=null;document.querySelectorAll('.col.over').forEach(x=>x.classList.remove('over'))});
+$('sheet').addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(e.target===$('sheet')||(b&&'close' in b.dataset)){$('sheet').classList.remove('on');return}
+ if(!b)return;
+ if('ts' in b.dataset){const t=findT($('panel').dataset.t);$('sheet').classList.remove('on');save('truck_status',t,b.dataset.ts);return}
+ if('ls' in b.dataset){const l=S.loads.find(x=>x.id===$('panel').dataset.l);$('sheet').classList.remove('on');save('load_status',l,b.dataset.ls);return}
+ if(b.dataset.l){const l=S.loads.find(x=>x.id===b.dataset.l);if(l)openLoad(l)}
+});
+if(location.hash==='#timeline')show('tl');
+load(true);
+setInterval(()=>{if(!document.hidden&&!$('sheet').classList.contains('on'))load(true)},120000);
+}
+</script>
+</body>
+</html>
