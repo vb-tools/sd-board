@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SD Board v1.1</title>
+<title>SD Board v1.2</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-/* SD Board v1.1 (22.12.2026): legend, colors = load status, sticky top, per-user edit rights — Telegram Mini App. Data: n8n cache (Board_Cache), writes: Truck Curent Status / Load Status. */
+/* SD Board v1.2 (22.12.2026): green total row; v1.1: legend, colors = load status, sticky top, per-user edit rights — Telegram Mini App. Data: n8n cache (Board_Cache), writes: Truck Curent Status / Load Status. */
 :root{color-scheme:light dark;--bg:light-dark(#f1f2f6,#0e1116);--card:light-dark(#fff,#1b2129);--ink:light-dark(#111,#eef1f5);--mute:light-dark(#6b7280,#9aa3ad);--tg:#2aabee;--top:light-dark(#fff,#17212b);--line:light-dark(#e3e5ea,#2a323c);--red:#e6261f}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
@@ -73,6 +73,7 @@ button.x{width:100%;margin-top:14px}
 .hd .tk span,.ft .tk span{font-size:11px;color:var(--mute);text-align:center;padding:4px 0}
 .hd .tk span.now{color:var(--tg);font-weight:800}
 .ft .tk span{color:var(--ink);font-weight:700}
+.tr.ft,.tr.ft .tn{background:light-dark(#dcfce7,#14351f)}
 .wsum{padding:4px 8px;font-size:12px;text-align:right;border-left:1px solid var(--line)}
 .wsum b{display:block;font-size:13px}
 .hd .wsum,.ft .wsum{color:var(--mute)}
@@ -86,7 +87,7 @@ button.x{width:100%;margin-top:14px}
 </head>
 <body>
 <div id="top">
-<header><b>SD Board</b><span id="upd">v1.1</span><button id="rf" aria-label="Refresh" title="Refresh: reloads the board now (takes about a second). The board also refreshes by itself every 2 minutes, so you rarely need this button. Your own status changes are saved to Airtable at once and show right away. Changes made in Airtable or in the bot reach the board within 5 minutes.">↻</button></header>
+<header><b>SD Board</b><span id="upd">v1.2</span><button id="rf" aria-label="Refresh" title="Refresh: reloads the board now (takes about a second). The board also refreshes by itself every 2 minutes, so you rarely need this button. Your own status changes are saved to Airtable at once and show right away. Changes made in Airtable or in the bot reach the board within 5 minutes.">↻</button></header>
 <div class="bar"><input id="q" placeholder="Truck, driver, dispatcher, state, load #" aria-label="Search"><select id="disp" aria-label="Dispatcher"><option value="">All dispatchers</option></select></div>
 <div class="views"><button id="vb" class="cur">Board</button><button id="vt">Timeline</button></div>
 <div class="tabs" id="tabs"></div>
