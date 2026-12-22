@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SD Board v1.4</title>
+<title>SD Board v1.5</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-/* SD Board v1.4 (22.12.2026): view-only message for dispatchers; v1.3: truck -> Delivered offers load Delivered; v1.2: green total row; v1.1: legend, colors = load status, sticky top, per-user edit rights — Telegram Mini App. Data: n8n cache (Board_Cache), writes: Truck Curent Status / Load Status. */
+/* SD Board v1.5 (22.12.2026): own dispatcher picker (Android), "synced" time; v1.4: view-only message for dispatchers; v1.3: truck -> Delivered offers load Delivered; v1.2: green total row; v1.1: legend, colors = load status, sticky top, per-user edit rights — Telegram Mini App. Data: n8n cache (Board_Cache), writes: Truck Curent Status / Load Status. */
 :root{color-scheme:light dark;--bg:light-dark(#f1f2f6,#0e1116);--card:light-dark(#fff,#1b2129);--ink:light-dark(#111,#eef1f5);--mute:light-dark(#6b7280,#9aa3ad);--tg:#2aabee;--top:light-dark(#fff,#17212b);--line:light-dark(#e3e5ea,#2a323c);--red:#e6261f}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
@@ -21,7 +21,7 @@ header span{color:var(--mute);font-size:12px}
 .bar{display:flex;gap:8px;padding:8px 12px;align-items:center;flex-wrap:wrap}
 input,select{font:16px system-ui,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 input{flex:1;min-width:140px}
-select{max-width:200px}
+.dsel{max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
 .note{color:var(--mute);font-size:13px;padding:0 12px 6px}
 .board{display:flex;gap:10px;overflow-x:auto;padding:4px 12px 24px}
 .col{flex:0 0 min(82vw,232px);background:light-dark(#e7e9ef,#151a21);background:color-mix(in srgb,var(--cc) 16%,light-dark(#eef0f4,#151a21));border-radius:14px;padding:8px;min-height:60vh}
@@ -87,8 +87,8 @@ button.x{width:100%;margin-top:14px}
 </head>
 <body>
 <div id="top">
-<header><b>SD Board</b><span id="upd">v1.4</span><button id="rf" aria-label="Refresh" title="Refresh: reloads the board now (takes about a second). The board also refreshes by itself every 2 minutes, so you rarely need this button. Your own status changes are saved to Airtable at once and show right away. Changes made in Airtable or in the bot reach the board within 5 minutes.">↻</button></header>
-<div class="bar"><input id="q" placeholder="Truck, driver, dispatcher, state, load #" aria-label="Search"><select id="disp" aria-label="Dispatcher"><option value="">All dispatchers</option></select></div>
+<header><b>SD Board</b><span id="upd">v1.5</span><button id="rf" aria-label="Refresh" title="The time on the left is the last cache sync with Airtable (every 5 minutes). Refresh: reloads the board now (takes about a second). The board also refreshes by itself every 2 minutes, so you rarely need this button. Your own status changes are saved to Airtable at once and show right away. Changes made in Airtable or in the bot reach the board within 5 minutes.">↻</button></header>
+<div class="bar"><input id="q" placeholder="Truck, driver, dispatcher, state, load #" aria-label="Search"><button id="disp" class="dsel" aria-haspopup="listbox" aria-label="Dispatcher">All dispatchers ▾</button></div>
 <div class="views"><button id="vb" class="cur">Board</button><button id="vt">Timeline</button></div>
 <div class="tabs" id="tabs"></div>
 <div class="leg" id="leg"></div>
@@ -144,17 +144,15 @@ async function load(quiet){
  if(!initData){$('board').innerHTML='<div class="msg">Open this board from the Telegram bot.</div>';return}
  try{const j=await api({action:'data'});
   if(!j.ok){$('board').innerHTML=`<div class="msg">${esc(j.error||'Error')}</div>`;return}
-  S.trucks=j.trucks||[];S.loads=j.loads||[];S.disps={};(j.disps||[]).forEach(d=>S.disps[d.id]=d.n);S.upd=j.upd||'';S.me=j.me||'';S.edit=j.edit!==false;
+  S.trucks=j.trucks||[];S.loads=j.loads||[];S.disps={};(j.disps||[]).forEach(d=>S.disps[d.id]=d.n);S.upd=j.upd||'';S.sync=j.sync||'';S.me=j.me||'';S.edit=j.edit!==false;
   fillDisp();draw();if(!quiet)toast('Updated');
  }catch(e){if(!quiet)toast('No connection: '+e.message)}
 }
 function fillDisp(){
  const used=new Set();S.trucks.forEach(t=>t.dp.forEach(d=>used.add(d)));S.loads.forEach(l=>l.dp.forEach(d=>used.add(d)));if(S.me)used.add(S.me);
  const opts=[...used].filter(id=>S.disps[id]).map(id=>({id,n:S.disps[id]})).sort((a,b)=>a.n.localeCompare(b.n));
- const cur=$('disp').value;
- $('disp').innerHTML='<option value="">All dispatchers</option>'+opts.map(o=>`<option value="${esc(o.id)}">${esc(o.n)}</option>`).join('');
- $('disp').value=opts.some(o=>o.id===cur)?cur:'';
- if(S.upd){const d=new Date(S.upd);$('upd').textContent='cache '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
+ S.dopts=opts;if(!opts.some(o=>o.id===fd))fd='';dlabel();
+ const sy=S.sync||S.upd;if(sy){const d=new Date(sy);$('upd').textContent=(S.sync?'synced ':'cache ')+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
 }
 const driverOf=t=>{const d=(t.dro||'').split(' - ')[0].trim();if(d)return d;const l=loadsOf(t.id).slice(-1)[0];return l?(l.dc.split('|')[0]||'').trim():''};
 const compOf=t=>{const p=(t.dro||'').split(' - ');return p.slice(1).join(' - ')};
@@ -265,7 +263,13 @@ $('tg').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b){
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){act=b.dataset.tab;draw()}});
 $('rf').addEventListener('click',()=>load());
 $('q').addEventListener('input',e=>{q=norm(e.target.value);draw()});
-$('disp').addEventListener('change',e=>{fd=e.target.value;draw()});
+// v1.5: own dispatcher list (the system dropdown does not open in Telegram on Android)
+function dlabel(){$('disp').textContent=(fd?(S.disps[fd]||'?'):'All dispatchers')+' ▾'}
+$('disp').addEventListener('click',()=>{
+ const o=[{id:'',n:'All dispatchers'}].concat(S.dopts||[]);
+ $('panel').innerHTML='<h3>Dispatcher</h3>'+o.map(x=>`<button class="ld${x.id===fd?' cur':''}" data-fd="${esc(x.id)}">${esc(x.n)}</button>`).join('')+'<button class="x" data-close>Close</button>';
+ $('panel').dataset.t='';$('panel').dataset.l='';$('sheet').classList.add('on');
+});
 const findT=id=>S.trucks.find(t=>t.id===id);
 $('board').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)openTruck(findT(c.dataset.id))});
 $('board').addEventListener('keydown',e=>{const c=e.target.closest('.card');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openTruck(findT(c.dataset.id))}});
@@ -277,6 +281,7 @@ $('sheet').addEventListener('click',e=>{
  const b=e.target.closest('button');
  if(e.target===$('sheet')||(b&&'close' in b.dataset)){$('sheet').classList.remove('on');return}
  if(!b)return;
+ if('fd' in b.dataset){fd=b.dataset.fd;dlabel();$('sheet').classList.remove('on');draw();return}
  if('ts' in b.dataset){const t=findT($('panel').dataset.t);$('sheet').classList.remove('on');save('truck_status',t,b.dataset.ts);return}
  if('ls' in b.dataset){const l=S.loads.find(x=>x.id===$('panel').dataset.l);$('sheet').classList.remove('on');save('load_status',l,b.dataset.ls);return}
  if(b.dataset.l){const l=S.loads.find(x=>x.id===b.dataset.l);if(l)openLoad(l)}
