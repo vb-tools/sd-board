@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SD Board v1.3</title>
+<title>SD Board v1.4</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-/* SD Board v1.3 (22.12.2026): truck -> Delivered offers load Delivered; v1.2: green total row; v1.1: legend, colors = load status, sticky top, per-user edit rights — Telegram Mini App. Data: n8n cache (Board_Cache), writes: Truck Curent Status / Load Status. */
+/* SD Board v1.4 (22.12.2026): view-only message for dispatchers; v1.3: truck -> Delivered offers load Delivered; v1.2: green total row; v1.1: legend, colors = load status, sticky top, per-user edit rights — Telegram Mini App. Data: n8n cache (Board_Cache), writes: Truck Curent Status / Load Status. */
 :root{color-scheme:light dark;--bg:light-dark(#f1f2f6,#0e1116);--card:light-dark(#fff,#1b2129);--ink:light-dark(#111,#eef1f5);--mute:light-dark(#6b7280,#9aa3ad);--tg:#2aabee;--top:light-dark(#fff,#17212b);--line:light-dark(#e3e5ea,#2a323c);--red:#e6261f}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
@@ -87,7 +87,7 @@ button.x{width:100%;margin-top:14px}
 </head>
 <body>
 <div id="top">
-<header><b>SD Board</b><span id="upd">v1.3</span><button id="rf" aria-label="Refresh" title="Refresh: reloads the board now (takes about a second). The board also refreshes by itself every 2 minutes, so you rarely need this button. Your own status changes are saved to Airtable at once and show right away. Changes made in Airtable or in the bot reach the board within 5 minutes.">↻</button></header>
+<header><b>SD Board</b><span id="upd">v1.4</span><button id="rf" aria-label="Refresh" title="Refresh: reloads the board now (takes about a second). The board also refreshes by itself every 2 minutes, so you rarely need this button. Your own status changes are saved to Airtable at once and show right away. Changes made in Airtable or in the bot reach the board within 5 minutes.">↻</button></header>
 <div class="bar"><input id="q" placeholder="Truck, driver, dispatcher, state, load #" aria-label="Search"><select id="disp" aria-label="Dispatcher"><option value="">All dispatchers</option></select></div>
 <div class="views"><button id="vb" class="cur">Board</button><button id="vt">Timeline</button></div>
 <div class="tabs" id="tabs"></div>
@@ -144,7 +144,7 @@ async function load(quiet){
  if(!initData){$('board').innerHTML='<div class="msg">Open this board from the Telegram bot.</div>';return}
  try{const j=await api({action:'data'});
   if(!j.ok){$('board').innerHTML=`<div class="msg">${esc(j.error||'Error')}</div>`;return}
-  S.trucks=j.trucks||[];S.loads=j.loads||[];S.disps={};(j.disps||[]).forEach(d=>S.disps[d.id]=d.n);S.upd=j.upd||'';S.me=j.me||'';
+  S.trucks=j.trucks||[];S.loads=j.loads||[];S.disps={};(j.disps||[]).forEach(d=>S.disps[d.id]=d.n);S.upd=j.upd||'';S.me=j.me||'';S.edit=j.edit!==false;
   fillDisp();draw();if(!quiet)toast('Updated');
  }catch(e){if(!quiet)toast('No connection: '+e.message)}
 }
@@ -224,7 +224,7 @@ function show(v){view=v;legend();$('vb').classList.toggle('cur',v==='board');$('
 function apply(j){const arr=j.kind==='truck'?S.trucks:S.loads;const i=arr.findIndex(x=>x.id===j.item.id);
  if(i>=0){const e=arr[i].e;Object.assign(arr[i],j.item,{e})}}
 async function save(action,obj,to){
- if(busy)return;if(!obj.e){toast('🔒 You can change only your own trucks and loads');return}
+ if(busy)return;if(!obj.e){toast(S.edit?'🔒 You can change only your own trucks and loads':'🔒 View only: changes from the board are not enabled for you yet');return}
  const from=action==='truck_status'?obj.s:obj.st;if(from===to){return}
  busy=true;toast('Saving…');
  try{const j=await api({action,id:obj.id,from,to});
