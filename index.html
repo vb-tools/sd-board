@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SD Board v1.2</title>
+<title>SD Board v1.3</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-/* SD Board v1.2 (22.12.2026): green total row; v1.1: legend, colors = load status, sticky top, per-user edit rights — Telegram Mini App. Data: n8n cache (Board_Cache), writes: Truck Curent Status / Load Status. */
+/* SD Board v1.3 (22.12.2026): truck -> Delivered offers load Delivered; v1.2: green total row; v1.1: legend, colors = load status, sticky top, per-user edit rights — Telegram Mini App. Data: n8n cache (Board_Cache), writes: Truck Curent Status / Load Status. */
 :root{color-scheme:light dark;--bg:light-dark(#f1f2f6,#0e1116);--card:light-dark(#fff,#1b2129);--ink:light-dark(#111,#eef1f5);--mute:light-dark(#6b7280,#9aa3ad);--tg:#2aabee;--top:light-dark(#fff,#17212b);--line:light-dark(#e3e5ea,#2a323c);--red:#e6261f}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
@@ -87,7 +87,7 @@ button.x{width:100%;margin-top:14px}
 </head>
 <body>
 <div id="top">
-<header><b>SD Board</b><span id="upd">v1.2</span><button id="rf" aria-label="Refresh" title="Refresh: reloads the board now (takes about a second). The board also refreshes by itself every 2 minutes, so you rarely need this button. Your own status changes are saved to Airtable at once and show right away. Changes made in Airtable or in the bot reach the board within 5 minutes.">↻</button></header>
+<header><b>SD Board</b><span id="upd">v1.3</span><button id="rf" aria-label="Refresh" title="Refresh: reloads the board now (takes about a second). The board also refreshes by itself every 2 minutes, so you rarely need this button. Your own status changes are saved to Airtable at once and show right away. Changes made in Airtable or in the bot reach the board within 5 minutes.">↻</button></header>
 <div class="bar"><input id="q" placeholder="Truck, driver, dispatcher, state, load #" aria-label="Search"><select id="disp" aria-label="Dispatcher"><option value="">All dispatchers</option></select></div>
 <div class="views"><button id="vb" class="cur">Board</button><button id="vt">Timeline</button></div>
 <div class="tabs" id="tabs"></div>
@@ -230,8 +230,20 @@ async function save(action,obj,to){
  try{const j=await api({action,id:obj.id,from,to});
   if(j.item)apply(j);
   if(j.ok){toast('Saved: '+to);}else toast(j.error||'Error');
+  busy=false;draw();
+  if(j.ok&&action==='truck_status'&&to==='Delivered')offerDelivered(obj);
+  return;
  }catch(e){toast('Not saved: '+e.message)}
  busy=false;draw();
+}
+// v1.3: truck moved to Delivered -> offer to mark its current load Delivered too (never automatic)
+function offerDelivered(t){
+ const td=todayStr();
+ // the truck's latest started load (not Cancel/TONU); offer only if it is not delivered yet and is yours
+ const l=loadsOf(t.id).filter(l=>l.pu&&l.pu<=td&&!DEAD.includes(l.st)).pop();
+ if(!l||!l.e||['Unloaded','Delivered'].includes(l.st))return;
+ $('panel').innerHTML=`<h3>Load delivered too?</h3><p>Truck ${esc(t.n)} is now Delivered. Set this load to <b>Delivered</b>?</p><div class="ld" style="border:1px solid var(--line);border-radius:10px;padding:10px"><b>#${esc(l.lid)}</b> · ${esc(l.ps)} → ${esc(l.ds)} · PU ${md(l.pu)} · DEL ${md(l.de)} · ${money(l.r)}<br><span class="d">now: ${esc(l.st||'empty')}</span></div><div class="opts" style="margin-top:12px"><button class="cur" data-ls="Delivered">Yes, set Delivered</button><button data-close>No, keep ${esc(l.st||'as is')}</button></div>`;
+ $('panel').dataset.l=l.id;$('panel').dataset.t='';$('sheet').classList.add('on');
 }
 function openTruck(t){
  const L=loadsOf(t.id);
