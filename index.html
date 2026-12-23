@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SD Board v1.5</title>
+<title>SD Board v1.6</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-/* SD Board v1.5 (22.12.2026): own dispatcher picker (Android), "synced" time; v1.4: view-only message for dispatchers; v1.3: truck -> Delivered offers load Delivered; v1.2: green total row; v1.1: legend, colors = load status, sticky top, per-user edit rights — Telegram Mini App. Data: n8n cache (Board_Cache), writes: Truck Curent Status / Load Status. */
+/* SD Board v1.6 (23.12.2026): optional style "Split" (truck vs load), Classic kept as default; v1.5: own dispatcher picker (Android), "synced" time; v1.4: view-only message for dispatchers; v1.3: truck -> Delivered offers load Delivered; v1.2: green total row; v1.1: legend, colors = load status, sticky top, per-user edit rights — Telegram Mini App. Data: n8n cache (Board_Cache), writes: Truck Curent Status / Load Status. */
 :root{color-scheme:light dark;--bg:light-dark(#f1f2f6,#0e1116);--card:light-dark(#fff,#1b2129);--ink:light-dark(#111,#eef1f5);--mute:light-dark(#6b7280,#9aa3ad);--tg:#2aabee;--top:light-dark(#fff,#17212b);--line:light-dark(#e3e5ea,#2a323c);--red:#e6261f}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
@@ -26,6 +26,17 @@ input{flex:1;min-width:140px}
 .board{display:flex;gap:10px;overflow-x:auto;padding:4px 12px 24px}
 .col{flex:0 0 min(82vw,232px);background:light-dark(#e7e9ef,#151a21);background:color-mix(in srgb,var(--cc) 16%,light-dark(#eef0f4,#151a21));border-radius:14px;padding:8px;min-height:60vh}
 .col.over{outline:2px dashed var(--tg)}
+/* v1.6 style "Split": truck = neutral box, load = colored block below */
+body.s2 .col{background:light-dark(#eceef2,#151a21);border-top:4px solid var(--cc)}
+body.s2 .col h2 i{display:none}
+.tbox{font-size:12px;font-weight:700;padding:2px 8px;border:1px solid var(--mute);border-radius:4px;color:var(--ink);background:var(--card);white-space:nowrap}
+.lblk{margin:8px -11px -9px;padding:8px 11px;border-top:1px solid var(--line);background:light-dark(#f7f8fa,#161c23);border-radius:0 0 12px 12px;border-left:5px solid var(--lc)}
+.lpill{font-size:12px;font-weight:700;padding:2px 9px;border-radius:20px;color:#111;white-space:nowrap;line-height:1.5}
+.lblk .t{align-items:center;flex-wrap:wrap;row-gap:4px}
+.card .t>span:first-child{white-space:nowrap}
+.lpill.cx{background:repeating-linear-gradient(45deg,#ddd,#ddd 4px,#bbb 4px,#bbb 8px)}
+.hdr{font-size:12px;font-weight:800;letter-spacing:.04em;margin:14px 0 6px}
+#sty{flex:0 0 auto;max-width:none;font-weight:400;font-size:13px}
 .col h2{font-size:14px;margin:4px 6px 8px;display:flex;gap:6px;align-items:center}
 .col h2 i,.tabs i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .col h2 em{font-style:normal;color:var(--mute);font-weight:400;margin-left:auto}
@@ -87,9 +98,9 @@ button.x{width:100%;margin-top:14px}
 </head>
 <body>
 <div id="top">
-<header><b>SD Board</b><span id="upd">v1.5</span><button id="rf" aria-label="Refresh" title="The time on the left is the last cache sync with Airtable (every 5 minutes). Refresh: reloads the board now (takes about a second). The board also refreshes by itself every 2 minutes, so you rarely need this button. Your own status changes are saved to Airtable at once and show right away. Changes made in Airtable or in the bot reach the board within 5 minutes.">↻</button></header>
+<header><b>SD Board</b><span id="upd">v1.6</span><button id="rf" aria-label="Refresh" title="The time on the left is the last cache sync with Airtable (every 5 minutes). Refresh: reloads the board now (takes about a second). The board also refreshes by itself every 2 minutes, so you rarely need this button. Your own status changes are saved to Airtable at once and show right away. Changes made in Airtable or in the bot reach the board within 5 minutes.">↻</button></header>
 <div class="bar"><input id="q" placeholder="Truck, driver, dispatcher, state, load #" aria-label="Search"><button id="disp" class="dsel" aria-haspopup="listbox" aria-label="Dispatcher">All dispatchers ▾</button></div>
-<div class="views"><button id="vb" class="cur">Board</button><button id="vt">Timeline</button></div>
+<div class="views"><button id="vb" class="cur">Board</button><button id="vt">Timeline</button><button id="sty" title="Switch card style: Classic (colored columns) or Split (truck and load shown separately)">Style: Classic</button></div>
 <div class="tabs" id="tabs"></div>
 <div class="leg" id="leg"></div>
 </div>
@@ -168,7 +179,16 @@ function match(t){
  const L=loadsOf(t.id).map(l=>[l.lid,l.ps,l.ds,l.br,l.dc].join(' ')).join(' ');
  return norm([t.n,t.dro,dnames(t.dp),L].join(' ')).includes(q);
 }
+let ST=(()=>{try{return localStorage.getItem('sdb_style')||'1'}catch(e){return '1'}})();
+function card2(t){
+ const l=curLoad(t),dn=t.dp.map(d=>S.disps[d]).filter(Boolean).join(', ');
+ const dead=l&&DEAD.includes(l.st),lc=l?(dead?'#bbb':LCOLOR(l.st)):'transparent';
+ const lb=l?`<div class="lblk" data-l="${esc(l.id)}" style="--lc:${lc}"><div class="t"><span>📦 #${esc(l.lid)}</span><span class="lpill${dead?' cx':''}" style="${dead?'':'background:'+lc}">● ${esc(l.st||'—')}</span></div><div class="route">${esc(l.ps)} → ${esc(l.ds)} · ${money(l.r)}</div><div class="d">PU ${md(l.pu)} · DEL ${md(l.de)}</div></div>`:'<div class="d" style="margin-top:6px">📦 No load ±1 week</div>';
+ return `<div class="card${t.e?'':' ro'}" ${t.e?'draggable="true"':''} tabindex="0" data-id="${esc(t.id)}"><div class="t"><span>🚚 ${esc(t.n)}</span><span class="tbox">${esc(t.s||'No status')}</span></div><div class="d">${esc(driverOf(t))} · ${esc(compOf(t))}${dn?' · '+esc(dn):''}${t.e?'':' 🔒'}</div>${lb}</div>`;
+}
+function setStyle(v){ST=v;try{localStorage.setItem('sdb_style',v)}catch(e){}document.body.classList.toggle('s2',v==='2');$('sty').textContent='Style: '+(v==='2'?'Split':'Classic');draw()}
 function card(t){
+ if(ST==='2')return card2(t);
  const l=curLoad(t);
  const ld=l?`<div class="route">${esc(l.ps)} → ${esc(l.ds)} <span class="d">#${esc(l.lid)}</span></div><div class="d">PU ${md(l.pu)} · DEL ${md(l.de)} · ${money(l.r)}</div>`:'<div class="d">No load ±1 week</div>';
  const chips=l&&l.st?`<span class="chip${DEAD.includes(l.st)?' cx':''}" style="${DEAD.includes(l.st)?'':'background:'+LCOLOR(l.st)}">${esc(l.st)}</span>`:'';
@@ -176,7 +196,7 @@ function card(t){
  return `<div class="card${t.e?'':' ro'}" ${t.e?'draggable="true"':''} tabindex="0" data-id="${esc(t.id)}"><div class="t"><span>${esc(t.n)}</span><span class="d">${esc(compOf(t))}</span></div><div class="d">${esc(driverOf(t))}${dn?' · '+esc(dn):''}${t.e?'':' <span class="lock">🔒</span>'}</div>${ld}<div class="chips">${chips}</div></div>`;
 }
 function legend(){
- $('leg').innerHTML=(view==='board'?'<span>Column = truck status. Label color = load status:</span>':'<span>Bar color = load status:</span>')+LG.map(g=>`<span><i style="background:${g[1]}"></i>${g[0]}</span>`).join('')+'<span><i class="cx"></i>Cancel / TONU</span>'+(view==='tl'?'<span><i style="box-shadow:inset 0 0 0 2px #e6261f"></i>Running late</span>':'')+'<span>🔒 view only</span>';
+ $('leg').innerHTML=(view==='board'?(ST==='2'?'<span>🚚 Column + grey box = TRUCK status. 📦 Colored = LOAD status:</span>':'<span>Column = truck status. Label color = load status:</span>'):'<span>Bar color = load status:</span>')+LG.map(g=>`<span><i style="background:${g[1]}"></i>${g[0]}</span>`).join('')+'<span><i class="cx"></i>Cancel / TONU</span>'+(view==='tl'?'<span><i style="box-shadow:inset 0 0 0 2px #e6261f"></i>Running late</span>':'')+'<span>🔒 view only</span>';
 }
 function draw(){
  legend();
@@ -245,16 +265,16 @@ function offerDelivered(t){
 }
 function openTruck(t){
  const L=loadsOf(t.id);
- const st=`<div class="grp">Truck status ${t.e?'':'🔒'}</div><div class="opts">${COLS.slice(0,5).map(c=>`<button data-ts="${esc(c.id)}" class="${t.s===c.id?'cur':''}" ${t.e?'':'disabled'}>${c.name}</button>`).join('')}</div>`;
- const ls=L.length?`<div class="grp">Loads ±3 weeks</div>`+L.map(l=>`<button class="ld" data-l="${esc(l.id)}"><b>${md(l.pu)}–${md(l.de)}</b> ${esc(l.ps)}→${esc(l.ds)} · ${money(l.r)} · <span class="d">${esc(l.st)} · #${esc(l.lid)}</span></button>`).join(''):'<p>No loads in cache</p>';
- $('panel').innerHTML=`<h3>${esc(t.n)} · ${esc(driverOf(t))}</h3><p>${esc(compOf(t))}</p>${st}${ls}<button class="x" data-close>Close</button>`;
+ const st=ST==='2'?`<div class="hdr">🚚 TRUCK STATUS ${t.e?'':'🔒'}</div><div class="opts">${COLS.slice(0,5).map(c=>`<button data-ts="${esc(c.id)}" class="${t.s===c.id?'cur':''}" ${t.e?'':'disabled'}>Truck: ${c.name}</button>`).join('')}</div>`:`<div class="grp">Truck status ${t.e?'':'🔒'}</div><div class="opts">${COLS.slice(0,5).map(c=>`<button data-ts="${esc(c.id)}" class="${t.s===c.id?'cur':''}" ${t.e?'':'disabled'}>${c.name}</button>`).join('')}</div>`;
+ const ls=L.length?(ST==='2'?`<div class="hdr">📦 LOADS — tap one to change LOAD STATUS</div>`:`<div class="grp">Loads ±3 weeks</div>`)+L.map(l=>`<button class="ld" data-l="${esc(l.id)}"><b>${md(l.pu)}–${md(l.de)}</b> ${esc(l.ps)}→${esc(l.ds)} · ${money(l.r)} · <span class="d">${esc(l.st)} · #${esc(l.lid)}</span></button>`).join(''):'<p>No loads in cache</p>';
+ $('panel').innerHTML=`<h3>${ST==='2'?'🚚 ':''}${esc(t.n)} · ${esc(driverOf(t))}</h3><p>${esc(compOf(t))}</p>${st}${ls}<button class="x" data-close>Close</button>`;
  $('panel').dataset.t=t.id;$('panel').dataset.l='';$('sheet').classList.add('on');
 }
 function openLoad(l){
  const t=S.trucks.find(x=>x.id===l.tr);
- const g=LGROUPS.map(([n,a])=>`<div class="grp">${n}</div><div class="opts">${a.map(s=>`<button data-ls="${esc(s)}" class="${l.st===s?'cur':''}" ${l.e?'':'disabled'}>${esc(s)}</button>`).join('')}</div>`).join('');
+ const g=(ST==='2'?'<div class="hdr">📦 LOAD STATUS</div>':'')+LGROUPS.map(([n,a])=>`<div class="grp">${n}</div><div class="opts">${a.map(s=>`<button data-ls="${esc(s)}" class="${l.st===s?'cur':''}" ${l.e?'':'disabled'}>${ST==='2'?'Load: ':''}${esc(s)}</button>`).join('')}</div>`).join('');
  const dn=l.dp.map(d=>S.disps[d]).filter(Boolean).join(', ');
- $('panel').innerHTML=`<h3>#${esc(l.lid)} · ${esc(l.ps)} → ${esc(l.ds)}</h3><p>PU ${md(l.pu)} · DEL ${md(l.de)} · ${money(l.r)} · ${(l.mi||0).toLocaleString('en-US')} mi${l.mi?' · $'+(l.r/l.mi).toFixed(2)+'/mi':''}<br>${esc(l.dc)}${t?' · truck '+esc(t.n):''}<br>${l.br?'Broker: '+esc(l.br)+' · ':''}${dn?'Disp: '+esc(dn):''}${l.e?'':' · 🔒 view only'}</p>${g}<button class="x" data-close>Close</button>`;
+ $('panel').innerHTML=`<h3>${ST==='2'?'📦 Load ':''}#${esc(l.lid)} · ${esc(l.ps)} → ${esc(l.ds)}</h3><p>PU ${md(l.pu)} · DEL ${md(l.de)} · ${money(l.r)} · ${(l.mi||0).toLocaleString('en-US')} mi${l.mi?' · $'+(l.r/l.mi).toFixed(2)+'/mi':''}<br>${esc(l.dc)}${t?' · truck '+esc(t.n):''}<br>${l.br?'Broker: '+esc(l.br)+' · ':''}${dn?'Disp: '+esc(dn):''}${l.e?'':' · 🔒 view only'}</p>${g}<button class="x" data-close>Close</button>`;
  $('panel').dataset.l=l.id;$('sheet').classList.add('on');
 }
 $('vb').addEventListener('click',()=>show('board'));$('vt').addEventListener('click',()=>show('tl'));
@@ -271,7 +291,8 @@ $('disp').addEventListener('click',()=>{
  $('panel').dataset.t='';$('panel').dataset.l='';$('sheet').classList.add('on');
 });
 const findT=id=>S.trucks.find(t=>t.id===id);
-$('board').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)openTruck(findT(c.dataset.id))});
+$('board').addEventListener('click',e=>{const lb=e.target.closest('.lblk');if(lb){const l=S.loads.find(x=>x.id===lb.dataset.l);if(l){openLoad(l);return}}const c=e.target.closest('.card');if(c)openTruck(findT(c.dataset.id))});
+$('sty').addEventListener('click',()=>setStyle(ST==='2'?'1':'2'));
 $('board').addEventListener('keydown',e=>{const c=e.target.closest('.card');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openTruck(findT(c.dataset.id))}});
 $('board').addEventListener('dragstart',e=>{const c=e.target.closest('.card');if(c){drag=c.dataset.id;e.dataTransfer.effectAllowed='move'}});
 $('board').addEventListener('dragover',e=>{const c=e.target.closest('.col');if(c&&drag){e.preventDefault();document.querySelectorAll('.col.over').forEach(x=>x!==c&&x.classList.remove('over'));c.classList.add('over')}});
@@ -286,6 +307,7 @@ $('sheet').addEventListener('click',e=>{
  if('ls' in b.dataset){const l=S.loads.find(x=>x.id===$('panel').dataset.l);$('sheet').classList.remove('on');save('load_status',l,b.dataset.ls);return}
  if(b.dataset.l){const l=S.loads.find(x=>x.id===b.dataset.l);if(l)openLoad(l)}
 });
+if(ST==='2'){document.body.classList.add('s2');$('sty').textContent='Style: Split'}
 if(location.hash==='#timeline')show('tl');
 load(true);
 setInterval(()=>{if(!document.hidden&&!$('sheet').classList.contains('on'))load(true)},120000);
