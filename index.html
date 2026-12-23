@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SD Board v1.9</title>
+<title>SD Board v1.10</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-/* SD Board v1.9 (23.12.2026): load<->truck status link, Home Until date, clear TRUCK/LOAD labels; v1.6: optional style "Split" (truck vs load), Classic kept as default; v1.5: own dispatcher picker (Android), "synced" time; v1.4: view-only message for dispatchers; v1.3: truck -> Delivered offers load Delivered; v1.2: green total row; v1.1: legend, colors = load status, sticky top, per-user edit rights — Telegram Mini App. Data: n8n cache (Board_Cache), writes: Truck Curent Status / Load Status. */
+/* SD Board v1.10 (23.12.2026): load<->truck status link, Home Until date, clear TRUCK/LOAD labels; v1.6: optional style "Split" (truck vs load), Classic kept as default; v1.5: own dispatcher picker (Android), "synced" time; v1.4: view-only message for dispatchers; v1.3: truck -> Delivered offers load Delivered; v1.2: green total row; v1.1: legend, colors = load status, sticky top, per-user edit rights — Telegram Mini App. Data: n8n cache (Board_Cache), writes: Truck Curent Status / Load Status. */
 :root{color-scheme:light dark;--bg:light-dark(#f1f2f6,#0e1116);--card:light-dark(#fff,#1b2129);--ink:light-dark(#111,#eef1f5);--mute:light-dark(#6b7280,#9aa3ad);--tg:#2aabee;--top:light-dark(#fff,#17212b);--line:light-dark(#e3e5ea,#2a323c);--red:#e6261f}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
@@ -99,7 +99,7 @@ button.x{width:100%;margin-top:14px}
 </head>
 <body>
 <div id="top">
-<header><b>SD Board</b><span id="upd">v1.9</span><button id="rf" aria-label="Refresh" title="The time on the left is the last cache sync with Airtable (every 5 minutes). Refresh: reloads the board now (takes about a second). The board also refreshes by itself every 2 minutes, so you rarely need this button. Your own status changes are saved to Airtable at once and show right away. Changes made in Airtable or in the bot reach the board within 5 minutes.">↻</button></header>
+<header><b>SD Board</b><span id="upd">v1.10</span><button id="rf" aria-label="Refresh" title="The time on the left is the last cache sync with Airtable (every 5 minutes). Refresh: reloads the board now (takes about a second). The board also refreshes by itself every 2 minutes, so you rarely need this button. Your own status changes are saved to Airtable at once and show right away. Changes made in Airtable or in the bot reach the board within 5 minutes.">↻</button></header>
 <div class="bar"><input id="q" placeholder="Truck, driver, dispatcher, state, load #" aria-label="Search"><button id="disp" class="dsel" aria-haspopup="listbox" aria-label="Dispatcher">All dispatchers ▾</button></div>
 <div class="views"><button id="vb" class="cur">Board</button><button id="vt">Timeline</button><button id="sty" title="Switch card style: Classic (colored columns) or Split (truck and load shown separately)">Style: Classic</button></div>
 <div class="tabs" id="tabs"></div>
@@ -188,7 +188,7 @@ function card2(t){
  const l=curLoad(t),dn=t.dp.map(d=>S.disps[d]).filter(Boolean).join(', ');
  const dead=l&&DEAD.includes(l.st),lc=l?(dead?'#bbb':LCOLOR(l.st)):'transparent';
  const lb=l?`<div class="lblk" data-l="${esc(l.id)}" style="--lc:${lc}"><div class="t"><span>📦 #${esc(l.lid)}</span><span class="lpill${dead?' cx':''}" style="${dead?'':'background:'+lc}">● ${esc(l.st||'—')}</span></div><div class="route">${esc(l.ps)} → ${esc(l.ds)} · ${money(l.r)}</div><div class="d">PU ${md(l.pu)} · DEL ${md(l.de)}</div></div>`:'<div class="d" style="margin-top:6px">📦 No load ±1 week</div>';
- return `<div class="card${t.e?'':' ro'}" ${t.e?'draggable="true"':''} tabindex="0" data-id="${esc(t.id)}"><div class="t"><span>🚚 ${esc(t.n)}</span><span class="tbox">${esc(t.s||'No status')}${HOME.includes(t.s)&&t.hu?' · until '+md(t.hu):''}</span></div><div class="d">${esc(driverOf(t))} · ${esc(compOf(t))}${dn?' · '+esc(dn):''}${t.e?'':' 🔒'}</div>${lb}</div>`;
+ return `<div class="card${t.e?'':' ro'}" ${t.e?'draggable="true"':''} tabindex="0" data-id="${esc(t.id)}"><div class="t"><span>🚚 ${esc(t.n)}</span><span class="tbox">${esc(t.s||'No status')}${HOME.includes(t.s)&&t.hu?' · until '+md(t.hu):''}</span></div><div class="d">${esc(driverOf(t))} · ${esc(compOf(t))}${dn?' · '+esc(dn):''}${t.via?' · 📦 via your load':''}${t.e?'':' 🔒'}</div>${lb}</div>`;
 }
 function setStyle(v){ST=v;try{localStorage.setItem('sdb_style',v)}catch(e){}document.body.classList.toggle('s2',v==='2');$('sty').textContent='Style: '+(v==='2'?'Split':'Classic');draw()}
 function card(t){
@@ -198,7 +198,7 @@ function card(t){
  const home=HOME.includes(t.s)&&t.hu?`<span class="chip" style="background:#d1d5db">🏠 until ${md(t.hu)}</span>`:'';
  const chips=home+(l&&l.st?`<span class="chip${DEAD.includes(l.st)?' cx':''}" style="${DEAD.includes(l.st)?'':'background:'+LCOLOR(l.st)}">📦 ${esc(l.st)}</span>`:'');
  const dn=t.dp.map(d=>S.disps[d]).filter(Boolean).join(', ');
- return `<div class="card${t.e?'':' ro'}" ${t.e?'draggable="true"':''} tabindex="0" data-id="${esc(t.id)}"><div class="t"><span>${esc(t.n)}</span><span class="d">${esc(compOf(t))}</span></div><div class="d">${esc(driverOf(t))}${dn?' · '+esc(dn):''}${t.e?'':' <span class="lock">🔒</span>'}</div>${ld}<div class="chips">${chips}</div></div>`;
+ return `<div class="card${t.e?'':' ro'}" ${t.e?'draggable="true"':''} tabindex="0" data-id="${esc(t.id)}"><div class="t"><span>${esc(t.n)}</span><span class="d">${esc(compOf(t))}</span></div><div class="d">${esc(driverOf(t))}${dn?' · '+esc(dn):''}${t.via?' · 📦 via your load':''}${t.e?'':' <span class="lock">🔒</span>'}</div>${ld}<div class="chips">${chips}</div></div>`;
 }
 function legend(){
  $('leg').innerHTML=(view==='board'?(ST==='2'?'<span>🚚 Column + grey box = TRUCK status. 📦 Colored = LOAD status:</span>':'<span>Column = truck status. Label color = load status:</span>'):'<span>Bar color = load status:</span>')+LG.map(g=>`<span><i style="background:${g[1]}"></i>${g[0]}</span>`).join('')+'<span><i class="cx"></i>Cancel / TONU</span>'+(view==='tl'?'<span><i style="box-shadow:inset 0 0 0 2px #e6261f"></i>Running late</span>':'')+'<span><i style="background:#cbd0d8"></i>🏠 Truck home</span><span>🔒 view only</span>';
@@ -215,7 +215,7 @@ function draw(){
 function xload(){
  const td=todayStr(),a=addD(td,-7),b=addD(td,7);
  const X=S.loads.filter(l=>offT(l)&&lmatch(l)&&!DEAD.includes(l.st)&&l.pu&&l.pu<=b&&(l.de||l.pu)>=a).sort((x,y)=>x.pu.localeCompare(y.pu));
- $('xl').innerHTML=X.length?`<section class="xls"><h2>📦 Your loads on trucks not assigned to you <em>${X.length}</em></h2><p class="d">The truck is not yours, so it is not on the board above.</p>${X.map(l=>`<div class="lblk" data-l="${esc(l.id)}" style="--lc:${LCOLOR(l.st)}"><div class="t"><span>📦 #${esc(l.lid)} · ${esc((l.dc.split('|')[0]||'').trim()||'No truck')}</span><span class="lpill" style="background:${LCOLOR(l.st)}">● ${esc(l.st||'—')}</span></div><div class="route">${esc(l.ps)} → ${esc(l.ds)} · ${money(l.r)}</div><div class="d">PU ${md(l.pu)} · DEL ${md(l.de)} · ${esc((l.dc.split('|')[1]||'').trim())}</div></div>`).join('')}</section>`:'';
+ $('xl').innerHTML=X.length?`<section class="xls"><h2>📦 Your loads on trucks not assigned to you <em>${X.length}</em></h2><p class="d">These trucks are not on the board above (not assigned to you, the load is far from today, or the company is not Working).</p>${X.map(l=>`<div class="lblk" data-l="${esc(l.id)}" style="--lc:${LCOLOR(l.st)}"><div class="t"><span>📦 #${esc(l.lid)} · ${esc((l.dc.split('|')[0]||'').trim()||'No truck')}</span><span class="lpill" style="background:${LCOLOR(l.st)}">● ${esc(l.st||'—')}</span></div><div class="route">${esc(l.ps)} → ${esc(l.ds)} · ${money(l.r)}</div><div class="d">PU ${md(l.pu)} · DEL ${md(l.de)} · ${esc((l.dc.split('|')[1]||'').trim())}</div></div>`).join('')}</section>`:'';
 }
 function weekRange(){const c=addD(todayStr(),off*7);const dow=(new Date(c+'T12:00:00Z').getUTCDay()+6)%7;const a=addD(c,-dow);return [a,addD(a,6)]}
 function tline(){
@@ -227,7 +227,7 @@ function tline(){
  const inWin=l=>l.pu&&l.pu<=days[N-1]&&(l.de||l.pu)>=d0;
  // rows: trucks + loads without truck (by driver)
  const rows=[];
- S.trucks.filter(match).forEach(t=>rows.push({key:t.id,name:t.n,sub:driverOf(t),color:(COLS.find(x=>x.id===t.s)||COLS[5]).color,loads:loadsOf(t.id),t}));
+ S.trucks.filter(match).forEach(t=>rows.push({key:t.id,name:t.n,sub:driverOf(t)+(t.via?' · 📦 via your load':''),color:(COLS.find(x=>x.id===t.s)||COLS[5]).color,loads:loadsOf(t.id),t}));
  const orphan={};S.loads.filter(l=>offT(l)&&lmatch(l)).forEach(l=>{const k=(l.tr||'')+'¦'+l.dc;(orphan[k]=orphan[k]||[]).push(l)});
  Object.keys(orphan).sort().forEach(k=>{const [tr,dc]=k.split('¦');rows.push({key:'o:'+k,name:(dc.split('|')[0]||'').trim()||'No truck',sub:tr?'📦 your load · truck not yours':(dc.split('|')[1]||'No truck').trim(),color:'#c0c4cc',loads:orphan[k]})});
  rows.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
@@ -257,7 +257,7 @@ function show(v){view=v;legend();$('vb').classList.toggle('cur',v==='board');$('
 function apply(j){const arr=j.kind==='truck'?S.trucks:S.loads;const i=arr.findIndex(x=>x.id===j.item.id);
  if(i>=0){const e=arr[i].e;Object.assign(arr[i],j.item,{e})}}
 const HOME=['Going Home','Home'];
-// v1.9: load status -> truck status (only the truck's current load; only if you may edit the truck)
+// v1.10: load status -> truck status (only the truck's current load; only if you may edit the truck)
 const L2T={'Loaded':'To Delivery','In Transit':'To Delivery','Delivered':'Delivered'};
 const curStarted=t=>{const td=todayStr();return loadsOf(t.id).filter(l=>l.pu&&l.pu<=td&&!DEAD.includes(l.st)).pop()||null};
 function name(action,obj){return action==='truck_status'?'🚚 Truck '+obj.n:'📦 Load #'+obj.lid}
@@ -279,7 +279,7 @@ async function save(action,obj,to,extra,quiet){
  if(action==='truck_status'&&to==='Delivered')offerDelivered(obj);
  return true;
 }
-// v1.9: truck -> Going Home / Home asks "until what date"
+// v1.10: truck -> Going Home / Home asks "until what date"
 function askHome(t,to){
  if(!t.e){save('truck_status',t,to);return}
  const td=todayStr(),cur=t.hu&&t.hu>=td?t.hu:addD(td,7);
